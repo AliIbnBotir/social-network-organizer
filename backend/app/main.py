@@ -1,10 +1,12 @@
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from starlette.routing import Route
 
 from app.api import agents, posts
+from app.auth import local_only_problem
 from app.api.routes import router
 from app.config import get_settings
 from app.connectors.registry import close_connectors
@@ -43,6 +45,16 @@ app = FastAPI(
     openapi_url="/api/openapi.json",
     redoc_url=None,
 )
+
+
+@app.middleware("http")
+async def local_only_without_password(request: Request, call_next):
+    problem = local_only_problem(request.headers.get("host"), request.headers.get("origin"))
+    if problem:
+        return JSONResponse({"detail": problem}, status_code=403)
+    return await call_next(request)
+
+
 app.include_router(router)
 app.include_router(posts.router)
 app.include_router(agents.router)

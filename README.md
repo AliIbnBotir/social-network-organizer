@@ -73,6 +73,19 @@ The MCP endpoint always needs a key. The REST API needs one only when
 `DASHBOARD_PASSWORD` is set; without a password the whole app is open, which
 is fine only on your own computer.
 
+### Security
+
+- Without `DASHBOARD_PASSWORD` the app only works from the computer it runs
+  on: Docker publishes it on `127.0.0.1:8080` only, and the backend refuses
+  other host names and requests from other websites.
+- To put it on a server: set `DASHBOARD_PASSWORD`, serve it over HTTPS
+  through a reverse proxy, set `COOKIE_SECURE=true`, and change the port in
+  `docker-compose.yml` if the proxy runs on another machine.
+- Uploaded files are only ever shown as images or videos, or downloaded;
+  the browser never runs them as pages.
+- Treat agent keys like passwords. Give an agent "publish" only if you trust
+  it to post without you checking first.
+
 ### Run for development
 
 ```bash

@@ -154,3 +154,12 @@ def test_switching_publish_on_for_a_key(client, fake):
     post_id = client.post("/api/posts", json={"body": "Hi"}, headers=bearer(created["key"])).json()["id"]
     response = client.post(f"/api/posts/{post_id}/publish", headers=bearer(created["key"]))
     assert response.json()["status"] == "published"
+
+
+def test_agents_cannot_delete_published_posts(client, fake):
+    key = make_key(client)["key"]
+    post_id = client.post("/api/posts", json={"body": "Live"}).json()["id"]
+    client.post(f"/api/posts/{post_id}/publish")
+    assert client.delete(f"/api/posts/{post_id}", headers=bearer(key)).status_code == 403
+    assert tool(client, key, "delete_draft", post_id=post_id)["error"]
+    assert client.delete(f"/api/posts/{post_id}").status_code == 204

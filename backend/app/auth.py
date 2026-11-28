@@ -9,10 +9,12 @@ sent as `Authorization: Bearer ...`. An agent can write drafts; it can only
 publish if its key allows it, and it can never manage agent keys.
 """
 
+import asyncio
 import hashlib
 import hmac
 import time
 from dataclasses import dataclass
+from urllib.parse import urlsplit
 
 from fastapi import Depends, HTTPException, Request, Response
 
@@ -49,6 +51,44 @@ def _sign(expires: int) -> str:
 
 def check_password(password: str) -> bool:
     return hmac.compare_digest(password.encode(), get_settings().dashboard_password.encode())
+
+
+# One login attempt at a time, so a wrong password costs every guesser a
+# second, even when they send many requests at once.
+_login_lock = asyncio.Lock()
+
+
+async def try_password(password: str) -> bool:
+    async with _login_lock:
+        if check_password(password):
+            return True
+        await asyncio.sleep(1)
+        return False
+
+
+def _hostname(value: str) -> str:
+    """'localhost:8080' -> 'localhost', '[::1]:80' -> '::1'."""
+    return (urlsplit(f"//{value}").hostname or "").lower()
+
+
+def local_only_problem(host: str | None, origin: str | None) -> str | None:
+    """Without a password, refuse anything that isn't this computer talking to itself.
+
+    Blocks other computers on the network, and web pages on other sites that
+    try to use the app through your browser (including DNS rebinding).
+    Returns why the request is refused, or None if it's fine.
+    """
+    if auth_enabled():
+        return None
+    allowed = {h.strip().lower() for h in get_settings().local_hosts.split(",") if h.strip()}
+    if _hostname(host or "") not in allowed:
+        return (
+            "No DASHBOARD_PASSWORD is set, so this app only works from this computer "
+            "(http://localhost). Set a password to use it from elsewhere."
+        )
+    if origin is not None and (origin == "null" or (urlsplit(origin).hostname or "").lower() not in allowed):
+        return "Requests from other websites are refused."
+    return None
 
 
 def set_session_cookie(response: Response) -> None:
