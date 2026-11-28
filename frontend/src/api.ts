@@ -35,6 +35,18 @@ export type Post = {
   publications: Publication[];
 };
 
+export type Agent = {
+  id: number;
+  name: string;
+  hint: string;
+  can_publish: boolean;
+  created_at: string;
+  last_used_at: string | null;
+};
+
+/** Returned once, when a key is made: the only time the full key is shown. */
+export type NewAgent = Agent & { key: string };
+
 export type PostInput = { body: string; language: string; targets?: string[] };
 
 /** Thrown when the backend says we need to log in. */
@@ -62,6 +74,13 @@ export const api = {
   login: (password: string) => request<{ ok: boolean }>("/api/login", json("POST", { password })),
   logout: () => request<{ ok: boolean }>("/api/logout", json("POST")),
   connectors: () => request<ConnectorStatus[]>("/api/connectors"),
+
+  agents: () => request<Agent[]>("/api/agents"),
+  createAgent: (name: string, can_publish: boolean) =>
+    request<NewAgent>("/api/agents", json("POST", { name, can_publish })),
+  updateAgent: (id: number, data: { name?: string; can_publish?: boolean }) =>
+    request<Agent>(`/api/agents/${id}`, json("PATCH", data)),
+  revokeAgent: (id: number) => request<void>(`/api/agents/${id}`, { method: "DELETE" }),
 
   posts: () => request<Post[]>("/api/posts"),
   post: (id: number) => request<Post>(`/api/posts/${id}`),

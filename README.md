@@ -44,6 +44,35 @@ it as a draft or publish it now. **Posts** lists your drafts and published
 posts with links to them in the channel; a failed post can be edited and
 retried.
 
+### Connect AI agents (Claude, Gemini, ...)
+
+Any AI agent can write posts for you. Open **Agents** in the dashboard, make a
+key for each agent, and copy the setup snippet it shows:
+
+- **MCP** (Claude Code, Claude Desktop, Gemini CLI, Cursor and most agent
+  apps): the app serves an MCP endpoint at `/mcp`, e.g.
+  `http://localhost:8080/mcp`. The agent sends its key as
+  `Authorization: Bearer sno_...`. Tools: `create_draft`, `update_draft`,
+  `add_media`, `list_posts`, `get_post`, `delete_draft`, `publish_post`,
+  `check_connections`.
+
+  ```bash
+  claude mcp add --transport http social-organizer http://localhost:8080/mcp \
+    --header "Authorization: Bearer sno_..."
+  ```
+
+- **REST** (any other agent or script): send the same header to `/api/...`.
+  The API is described at `/api/docs`.
+
+Keys are **drafts only** unless you tick "Allow this agent to publish"; a
+drafts-only agent writes the post and you publish it from **Posts**. Agents
+can never make or revoke keys. Revoke a key on the Agents page and it stops
+working at once. Only a hash of each key is stored.
+
+The MCP endpoint always needs a key. The REST API needs one only when
+`DASHBOARD_PASSWORD` is set; without a password the whole app is open, which
+is fine only on your own computer.
+
 ### Run for development
 
 ```bash

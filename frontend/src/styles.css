@@ -102,3 +102,19 @@ textarea {
 .login { max-width: 360px; }
 .login form { display: grid; gap: 12px; margin-top: 24px; }
 .login label { display: grid; gap: 6px; }
+
+/* Agents page */
+.agent-form { display: grid; gap: 12px; }
+.agent-form label { display: grid; gap: 6px; }
+.agent-form label.checkbox { display: flex; gap: 8px; align-items: center; }
+.new-key { border-color: var(--ok); margin-top: 12px; }
+.key-row { display: flex; gap: 8px; align-items: center; }
+.key-row code { flex: 1; overflow-wrap: anywhere; background: var(--bg); padding: 8px; border-radius: 6px; }
+.agent p { margin: 6px 0; }
+.snippet { margin: 16px 0; }
+.snippet-head { display: flex; justify-content: space-between; align-items: center; }
+.snippet p { margin: 4px 0 8px; }
+.snippet pre {
+  background: var(--card); border: 1px solid var(--border); border-radius: 8px;
+  padding: 12px; overflow-x: auto; font-size: 0.85rem; margin: 0;
+}

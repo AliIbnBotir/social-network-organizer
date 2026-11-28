@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import AgentsPage from "./AgentsPage";
 import { api, Unauthorized, type AuthStatus } from "./api";
 import ConnectionsPage from "./ConnectionsPage";
 import LoginPage from "./LoginPage";
@@ -41,6 +42,8 @@ export default function App() {
   if (route === "#/write" || editMatch) {
     const postId = editMatch ? Number(editMatch[1]) : null;
     page = <WritePage key={postId ?? "new"} postId={postId} onError={handleError} />;
+  } else if (route === "#/agents") {
+    page = <AgentsPage onError={handleError} />;
   } else if (route === "#/posts") {
     page = <PostsPage onError={handleError} />;
   } else {
@@ -58,6 +61,7 @@ export default function App() {
           <a href="#/write" className={current === "#/write" ? "active" : ""}>Write</a>
           <a href="#/posts" className={current === "#/posts" ? "active" : ""}>Posts</a>
           <a href="#/" className={current === "#/" ? "active" : ""}>Connections</a>
+          <a href="#/agents" className={current === "#/agents" ? "active" : ""}>Agents</a>
           <span className="soon">Queue</span>
           <span className="soon">Analytics</span>
           {auth.auth_enabled && (
