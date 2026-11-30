@@ -110,6 +110,13 @@ npm install
 npm run dev               # http://localhost:5173, proxies /api to :8000
 ```
 
+Before opening a pull request, run all checks (backend tests and a dashboard
+build) from the project folder:
+
+```bash
+./check.sh
+```
+
 ## Roadmap
 
 1. App foundation
