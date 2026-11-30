@@ -33,6 +33,26 @@ export default function PostsPage({ onError }: { onError: ErrorHandler }) {
     }
   };
 
+  const [publishing, setPublishing] = useState<number | null>(null);
+
+  const publish = async (post: Post) => {
+    if (!window.confirm("Publish this post to your Telegram channel now?")) return;
+    setPublishing(post.id);
+    setError(null);
+    try {
+      const result = await api.publish(post.id);
+      setPosts((all) => all?.map((p) => (p.id === result.id ? result : p)) ?? null);
+      if (result.status !== "published") {
+        const failure = result.publications.find((p) => p.status === "failed");
+        setError(`Publishing failed: ${failure?.error ?? "unknown error"}`);
+      }
+    } catch (e) {
+      setError(onError(e));
+    } finally {
+      setPublishing(null);
+    }
+  };
+
   const shown = posts?.filter((p) => filter === null || p.status === filter);
 
   return (
@@ -79,8 +99,17 @@ export default function PostsPage({ onError }: { onError: ErrorHandler }) {
             ))}
             <div className="actions">
               {(post.status === "draft" || post.status === "failed") && (
+                <button
+                  className="primary"
+                  onClick={() => publish(post)}
+                  disabled={publishing !== null || (!post.body.trim() && post.media.length === 0)}
+                >
+                  {publishing === post.id ? "Publishing…" : post.status === "failed" ? "Retry" : "Publish"}
+                </button>
+              )}
+              {(post.status === "draft" || post.status === "failed") && (
                 <a className="button" href={`#/write/${post.id}`}>
-                  {post.status === "failed" ? "Edit or retry" : "Edit"}
+                  Edit
                 </a>
               )}
               {post.status !== "publishing" && (

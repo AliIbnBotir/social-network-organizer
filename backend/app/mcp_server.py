@@ -48,6 +48,8 @@ Typical flow: create_draft -> (optionally add_media) -> show the owner the
 draft -> publish_post only when the owner asked you to publish. Some keys can
 only write drafts; then tell the owner the draft is ready in their dashboard.
 Posts are usually in Uzbek ("uz") or English ("en").
+Write post text as plain text: Markdown such as **bold** is not converted and
+would show up literally. Emoji and line breaks are fine.
 """
 
 mcp = FastMCP("Social Network Organizer", instructions=INSTRUCTIONS)
@@ -105,7 +107,8 @@ async def get_post(post_id: int) -> PostOut:
 async def create_draft(body: str, language: str = "uz", targets: list[str] | None = None) -> PostOut:
     """Write a new draft post. language is "uz" or "en". targets are networks, default ["telegram"].
 
-    Telegram allows 4096 characters for a text post and 1024 for a caption under images or video.
+    Plain text only: Markdown like **bold** shows up literally. Telegram allows 4096 characters
+    for a text post and 1024 for a caption under images or video.
     """
     async with SessionLocal() as session:
         post = Post(body=body, language=language[:8], targets=targets or ["telegram"])
