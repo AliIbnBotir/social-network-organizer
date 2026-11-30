@@ -5,6 +5,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from starlette.routing import Route
 
+from app import agent_rules
 from app.api import agents, posts
 from app.auth import local_only_problem
 from app.api.routes import router
@@ -58,5 +59,6 @@ async def local_only_without_password(request: Request, call_next):
 app.include_router(router)
 app.include_router(posts.router)
 app.include_router(agents.router)
+app.include_router(agent_rules.router)
 # Agents (Claude, Gemini, ...) connect here over MCP; see app/mcp_server.py.
 app.router.routes.append(Route("/mcp", mcp_endpoint, methods=["GET", "POST", "DELETE"]))

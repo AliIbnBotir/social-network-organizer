@@ -55,6 +55,62 @@ function setupSnippets(origin: string, key: string) {
   ];
 }
 
+/** Your own rules every agent follows when it writes posts. */
+function RulesSection({ onError }: { onError: ErrorHandler }) {
+  const [saved, setSaved] = useState<string | null>(null);
+  const [rules, setRules] = useState("");
+  const [status, setStatus] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    api.agentRules().then(
+      (r) => {
+        setSaved(r.rules);
+        setRules(r.rules);
+      },
+      (e) => setStatus(onError(e)),
+    );
+  }, [onError]);
+
+  const save = async () => {
+    setBusy(true);
+    setStatus(null);
+    try {
+      const r = await api.saveAgentRules(rules);
+      setSaved(r.rules);
+      setStatus("Saved. Agents get the new rules the next time they connect or ask for them.");
+    } catch (e) {
+      setStatus(onError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section>
+      <h2>Rules for agents</h2>
+      <p className="muted">
+        Every agent reads these before it writes a post. Add a rule whenever an agent gets something
+        wrong: formatting, tone, hashtags, length, words to avoid.
+      </p>
+      <textarea
+        rows={8}
+        value={rules}
+        onChange={(e) => setRules(e.target.value)}
+        maxLength={10000}
+        disabled={saved === null}
+        placeholder="- Write plain text, no **bold**"
+      />
+      <div className="actions">
+        <button className="primary" onClick={save} disabled={busy || saved === null || rules === saved}>
+          Save rules
+        </button>
+        {status && <span className="muted">{status}</span>}
+      </div>
+    </section>
+  );
+}
+
 function CopyButton({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
   const copy = () =>
@@ -180,6 +236,8 @@ export default function AgentsPage({ onError }: { onError: ErrorHandler }) {
         )}
         {agents && agents.length === 0 && <p className="muted">No agents yet.</p>}
       </section>
+
+      <RulesSection onError={onError} />
 
       <section>
         <h2>Connect an agent</h2>

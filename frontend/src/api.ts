@@ -82,6 +82,9 @@ export const api = {
     request<Agent>(`/api/agents/${id}`, json("PATCH", data)),
   revokeAgent: (id: number) => request<void>(`/api/agents/${id}`, { method: "DELETE" }),
 
+  agentRules: () => request<{ rules: string }>("/api/agent-rules"),
+  saveAgentRules: (rules: string) => request<{ rules: string }>("/api/agent-rules", json("PUT", { rules })),
+
   posts: () => request<Post[]>("/api/posts"),
   post: (id: number) => request<Post>(`/api/posts/${id}`),
   createPost: (data: PostInput) => request<Post>("/api/posts", json("POST", data)),

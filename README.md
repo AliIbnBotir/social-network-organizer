@@ -52,7 +52,7 @@ key for each agent, and copy the setup snippet it shows:
 - **MCP** (Claude Code, Claude Desktop, Gemini CLI, Cursor and most agent
   apps): the app serves an MCP endpoint at `/mcp`, e.g.
   `http://localhost:8080/mcp`. The agent sends its key as
-  `Authorization: Bearer sno_...`. Tools: `create_draft`, `update_draft`,
+  `Authorization: Bearer sno_...`. Tools: `get_rules`, `create_draft`, `update_draft`,
   `add_media`, `list_posts`, `get_post`, `delete_draft`, `publish_post`,
   `check_connections`.
 
@@ -63,6 +63,11 @@ key for each agent, and copy the setup snippet it shows:
 
 - **REST** (any other agent or script): send the same header to `/api/...`.
   The API is described at `/api/docs`.
+
+**Rules for agents** (on the Agents page) are your own instructions every
+agent follows when writing, such as "no Markdown", tone, hashtags or length.
+Agents receive them when they connect, from the `get_rules` tool, and from
+`GET /api/agent-rules`.
 
 Keys are **drafts only** unless you tick "Allow this agent to publish"; a
 drafts-only agent writes the post and you publish it from **Posts**. Agents

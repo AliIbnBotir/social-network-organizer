@@ -26,6 +26,7 @@ from sqlalchemy.orm import selectinload
 from starlette.responses import JSONResponse
 from starlette.types import Receive, Scope, Send
 
+from app.agent_rules import get_rules as load_rules
 from app.api.posts import EDITABLE, PostOut, load_post, to_out
 from app.api.posts import add_media as save_media
 from app.auth import agent_for
@@ -44,13 +45,18 @@ INSTRUCTIONS = """\
 Social Network Organizer: write a post once and publish it to the owner's
 social networks (Telegram today; more later).
 
-Typical flow: create_draft -> (optionally add_media) -> show the owner the
-draft -> publish_post only when the owner asked you to publish. Some keys can
-only write drafts; then tell the owner the draft is ready in their dashboard.
-Posts are usually in Uzbek ("uz") or English ("en").
-Write post text as plain text: Markdown such as **bold** is not converted and
-would show up literally. Emoji and line breaks are fine.
+Typical flow: get_rules -> create_draft -> (optionally add_media) -> show the
+owner the draft -> publish_post only when the owner asked you to publish. Some
+keys can only write drafts; then tell the owner the draft is ready in their
+dashboard. Posts are usually in Uzbek ("uz") or English ("en").
+
+The owner's rules for agents come below and win over your own habits. Always
+follow them; call get_rules if you don't see them here.
 """
+
+
+def instructions_with(rules: str) -> str:
+    return f"{INSTRUCTIONS}\n# The owner's rules\n\n{rules.strip() or '(none)'}\n"
 
 mcp = FastMCP("Social Network Organizer", instructions=INSTRUCTIONS)
 
@@ -76,6 +82,14 @@ def tool_errors(fn):
 
 def calling_agent(ctx: Context) -> AgentKey:
     return ctx.request_context.request.state.agent
+
+
+@mcp.tool()
+async def get_rules() -> str:
+    """The owner's rules for writing posts (style, formatting, what to avoid). Read and follow
+    them before writing or editing any post."""
+    async with SessionLocal() as session:
+        return await load_rules(session)
 
 
 @mcp.tool()
@@ -105,10 +119,10 @@ async def get_post(post_id: int) -> PostOut:
 @mcp.tool()
 @tool_errors
 async def create_draft(body: str, language: str = "uz", targets: list[str] | None = None) -> PostOut:
-    """Write a new draft post. language is "uz" or "en". targets are networks, default ["telegram"].
+    """Write a new draft post. Follow the owner's rules (get_rules) first.
 
-    Plain text only: Markdown like **bold** shows up literally. Telegram allows 4096 characters
-    for a text post and 1024 for a caption under images or video.
+    language is "uz" or "en". targets are networks, default ["telegram"]. Telegram allows 4096
+    characters for a text post and 1024 for a caption under images or video.
     """
     async with SessionLocal() as session:
         post = Post(body=body, language=language[:8], targets=targets or ["telegram"])
@@ -122,7 +136,7 @@ async def create_draft(body: str, language: str = "uz", targets: list[str] | Non
 async def update_draft(
     post_id: int, body: str | None = None, language: str | None = None, targets: list[str] | None = None
 ) -> PostOut:
-    """Change a draft (or a failed post). Leave a field out to keep it as it is."""
+    """Change a draft (or a failed post). Leave a field out to keep it as it is. Follow the owner's rules (get_rules)."""
     async with SessionLocal() as session:
         post = await load_post(session, post_id)
         if post.status not in EDITABLE:
@@ -234,6 +248,9 @@ class McpEndpoint:
         if self.manager is None:
             await JSONResponse({"detail": "Starting up, try again."}, status_code=503)(scope, receive, send)
             return
+        # Rules can change at any time; send the current ones with every connection.
+        async with SessionLocal() as session:
+            mcp._mcp_server.instructions = instructions_with(await load_rules(session))
         scope = {**scope, "state": {**scope.get("state", {}), "agent": agent}}
         await self.manager.handle_request(scope, receive, send)
 

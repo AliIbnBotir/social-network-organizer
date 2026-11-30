@@ -163,3 +163,19 @@ def test_agents_cannot_delete_published_posts(client, fake):
     assert client.delete(f"/api/posts/{post_id}", headers=bearer(key)).status_code == 403
     assert tool(client, key, "delete_draft", post_id=post_id)["error"]
     assert client.delete(f"/api/posts/{post_id}").status_code == 204
+
+
+def test_rules_for_agents(client):
+    key = make_key(client)["key"]
+    default = client.get("/api/agent-rules", headers=bearer(key)).json()["rules"]
+    assert "**bold**" in default
+
+    assert client.put("/api/agent-rules", json={"rules": "Always sign off with -- Team"}).status_code == 200
+    assert client.put("/api/agent-rules", headers=bearer(key), json={"rules": "x"}).status_code == 403
+
+    assert tool(client, key, "get_rules")["data"] == "Always sign off with -- Team"
+    init = mcp_call(client, key, "initialize", {
+        "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"},
+    }).json()["result"]
+    assert "Always sign off with -- Team" in init["instructions"]
+    client.put("/api/agent-rules", json={"rules": default})
