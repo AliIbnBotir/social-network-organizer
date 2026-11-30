@@ -171,6 +171,9 @@ export default function WritePage({ postId, onError }: Props) {
           {body.length} / {TEXT_LIMIT}
         </span>
       </div>
+      <p className="muted">
+        Formatting: **bold**, *italic*, __underline__, ~~strike~~, ||spoiler||, `code`, [text](https://link)
+      </p>
       {tooLong && <p className="error">Telegram allows at most {TEXT_LIMIT} characters.</p>}
       {captionSplit && (
         <p className="muted">

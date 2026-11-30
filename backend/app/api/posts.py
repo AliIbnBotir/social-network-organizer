@@ -1,7 +1,9 @@
 """Posts: write drafts, attach media, publish."""
 
+import mimetypes
 import shutil
 import uuid
+from collections.abc import AsyncIterator
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated
@@ -13,7 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.auth import require_login
+from app.auth import Caller, require_login, require_publish
 from app.config import get_settings
 from app.db import get_session
 from app.models import MediaAttachment, MediaKind, Post, PostStatus, PublicationStatus
@@ -149,24 +151,26 @@ async def update_post(post_id: int, data: PostUpdate, session: Session) -> PostO
 
 
 @router.delete("/posts/{post_id}", status_code=204)
-async def delete_post(post_id: int, session: Session) -> None:
+async def delete_post(post_id: int, session: Session, caller: Annotated[Caller, Depends(require_login)]) -> None:
     """Delete the post here. Anything already sent stays on the network."""
     post = await load_post(session, post_id)
     if post.status == PostStatus.publishing:
         raise HTTPException(409, "This post is being published right now.")
+    if caller.agent is not None and post.status not in EDITABLE:
+        raise HTTPException(403, "Agents can only delete drafts and failed posts.")
     await session.delete(post)
     await session.commit()
     shutil.rmtree(get_settings().media_dir / str(post_id), ignore_errors=True)
 
 
-@router.post("/posts/{post_id}/media", status_code=201)
-async def upload_media(post_id: int, file: UploadFile, session: Session) -> PostOut:
-    post = await load_post(session, post_id)
+async def add_media(
+    session: AsyncSession, post: Post, filename: str, content_type: str, chunks: AsyncIterator[bytes]
+) -> None:
+    """Save an uploaded file and attach it to the post. Used by the dashboard and by agents."""
     ensure_editable(post)
     if len(post.media) >= MAX_MEDIA_PER_POST:
         raise HTTPException(400, f"A post can have at most {MAX_MEDIA_PER_POST} images or videos.")
 
-    content_type = file.content_type or ""
     if content_type in PHOTO_TYPES:
         kind = MediaKind.photo
     elif content_type.startswith("video/"):
@@ -174,12 +178,12 @@ async def upload_media(post_id: int, file: UploadFile, session: Session) -> Post
     else:
         kind = MediaKind.document
 
-    relative = Path(str(post_id)) / f"{uuid.uuid4().hex}{Path(file.filename or '').suffix.lower()[:10]}"
+    relative = Path(str(post.id)) / f"{uuid.uuid4().hex}{Path(filename).suffix.lower()[:10]}"
     target = get_settings().media_dir / relative
     target.parent.mkdir(parents=True, exist_ok=True)
     size = 0
     with target.open("wb") as out:
-        while chunk := await file.read(1024 * 1024):
+        async for chunk in chunks:
             size += len(chunk)
             if size > MAX_UPLOAD_BYTES:
                 out.close()
@@ -189,6 +193,17 @@ async def upload_media(post_id: int, file: UploadFile, session: Session) -> Post
 
     post.media.append(MediaAttachment(kind=kind, file_path=relative.as_posix(), position=len(post.media)))
     await session.commit()
+
+
+@router.post("/posts/{post_id}/media", status_code=201)
+async def upload_media(post_id: int, file: UploadFile, session: Session) -> PostOut:
+    post = await load_post(session, post_id)
+
+    async def chunks() -> AsyncIterator[bytes]:
+        while chunk := await file.read(1024 * 1024):
+            yield chunk
+
+    await add_media(session, post, file.filename or "", file.content_type or "", chunks())
     return to_out(await load_post(session, post_id))
 
 
@@ -213,10 +228,26 @@ async def get_media(media_id: int, session: Session) -> FileResponse:
     path = get_settings().media_dir / media.file_path if media else None
     if path is None or not path.is_file():
         raise HTTPException(404, "Media not found.")
-    return FileResponse(path)
+    # Files come from you or your agents. Never let the browser run one as a
+    # page on the dashboard's address (an .html or .svg upload could otherwise
+    # act as you): images and videos are only shown as such, the rest downloads.
+    guessed = mimetypes.guess_type(path.name)[0] or ""
+    if media.kind == MediaKind.photo and guessed in PHOTO_TYPES:
+        media_type, disposition = guessed, "inline"
+    elif media.kind == MediaKind.video and guessed.startswith("video/"):
+        media_type, disposition = guessed, "inline"
+    else:
+        media_type, disposition = "application/octet-stream", "attachment"
+    return FileResponse(
+        path,
+        media_type=media_type,
+        content_disposition_type=disposition,
+        filename=path.name,
+        headers={"X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox; default-src 'none'"},
+    )
 
 
-@router.post("/posts/{post_id}/publish")
+@router.post("/posts/{post_id}/publish", dependencies=[Depends(require_publish)])
 async def publish(post_id: int, session: Session) -> PostOut:
     post = await load_post(session, post_id)
     try:

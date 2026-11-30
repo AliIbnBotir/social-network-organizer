@@ -16,7 +16,9 @@ services:
     depends_on:
       - backend
     ports:
-      - "8080:80"
+      # Only this computer can open the app. To serve it to others (behind a
+      # reverse proxy with HTTPS), set DASHBOARD_PASSWORD and change this to "8080:80".
+      - "127.0.0.1:8080:80"
     restart: unless-stopped
 
 volumes:

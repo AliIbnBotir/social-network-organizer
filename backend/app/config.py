@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     dashboard_password: str = ""
     # Set to true once the dashboard is served over HTTPS.
     cookie_secure: bool = False
+    # Without a password, the app only answers on these host names, so other
+    # computers and websites can't use it. Comma-separated.
+    local_hosts: str = "localhost,127.0.0.1,::1"
 
     database_url: str = "sqlite+aiosqlite:///./data/organizer.db"
     media_dir: Path = Path("./data/media")

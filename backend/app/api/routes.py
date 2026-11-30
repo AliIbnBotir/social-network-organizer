@@ -1,4 +1,3 @@
-import asyncio
 from dataclasses import asdict
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -32,8 +31,7 @@ class LoginIn(BaseModel):
 async def login(data: LoginIn, response: Response) -> dict:
     if not auth.auth_enabled():
         return {"ok": True}
-    if not auth.check_password(data.password):
-        await asyncio.sleep(1)  # slows down password guessing
+    if not await auth.try_password(data.password):
         raise HTTPException(status_code=401, detail="Wrong password.")
     auth.set_session_cookie(response)
     return {"ok": True}

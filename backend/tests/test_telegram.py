@@ -22,7 +22,7 @@ def make_connector(channel="@mychannel"):
 async def test_text_post():
     connector, bot = make_connector()
     result = await connector.publish(OutgoingPost(body="Salom!"))
-    bot.send_message.assert_awaited_once_with("@mychannel", "Salom!")
+    bot.send_message.assert_awaited_once_with("@mychannel", "Salom!", parse_mode="HTML")
     assert result.external_ids == ["10"]
     assert result.url == "https://t.me/mychannel/10"
 
@@ -42,7 +42,7 @@ async def test_long_text_with_photo_goes_as_separate_message(tmp_path: Path):
     photo = OutgoingMedia(MediaKind.photo, tmp_path / "a.jpg")
     result = await connector.publish(OutgoingPost(body=body, media=[photo]))
     assert bot.send_photo.await_args.kwargs["caption"] is None
-    bot.send_message.assert_awaited_once_with("@mychannel", body)
+    bot.send_message.assert_awaited_once_with("@mychannel", body, parse_mode="HTML")
     assert result.external_ids == ["11", "10"]
 
 
