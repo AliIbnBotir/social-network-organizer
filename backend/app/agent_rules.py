@@ -16,8 +16,7 @@ KEY = "agent_rules"
 MAX_LENGTH = 10_000
 
 DEFAULT_RULES = """\
-- Write plain text. Don't use Markdown like **bold**, _italic_ or # headings: Telegram would show the symbols as they are.
-- Emoji and line breaks are fine.
+- Keep formatting light: **bold** for a key phrase or two at most.
 - Save posts as drafts. Publish only when I ask you to.
 """
 

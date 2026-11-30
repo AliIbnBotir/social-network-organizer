@@ -50,6 +50,10 @@ owner the draft -> publish_post only when the owner asked you to publish. Some
 keys can only write drafts; then tell the owner the draft is ready in their
 dashboard. Posts are usually in Uzbek ("uz") or English ("en").
 
+Formatting: write Markdown. **bold**, *italic*, __underline__, ~~strike~~,
+||spoiler||, `code`, [text](https://link) and # headings are turned into each
+network's own formatting. Emoji and line breaks are fine.
+
 The owner's rules for agents come below and win over your own habits. Always
 follow them; call get_rules if you don't see them here.
 """

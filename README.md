@@ -4,7 +4,9 @@ Write a post once and publish it to your social networks, schedule posts, and
 track how they perform. Telegram channels are supported first; X/Twitter and
 others plug in later as additional connectors.
 
-Posts can be text, images or video, in Uzbek or English.
+Posts can be text, images or video, in Uzbek or English. Write formatting as
+Markdown (**bold**, *italic*, [link](https://...), ...); it's turned into each
+network's own formatting when the post goes out.
 
 ## How it's built
 
@@ -65,7 +67,7 @@ key for each agent, and copy the setup snippet it shows:
   The API is described at `/api/docs`.
 
 **Rules for agents** (on the Agents page) are your own instructions every
-agent follows when writing, such as "no Markdown", tone, hashtags or length.
+agent follows when writing, such as tone, hashtags or length.
 Agents receive them when they connect, from the `get_rules` tool, and from
 `GET /api/agent-rules`.
 

@@ -8,12 +8,14 @@ from aiogram.types import FSInputFile, InputMediaDocument, InputMediaPhoto, Inpu
 
 from app.config import Settings
 from app.connectors.base import Connector, ConnectorStatus, OutgoingMedia, OutgoingPost, PublishResult
+from app.formatting import markdown_to_telegram_html, visible_length
 from app.models import MediaKind
 
 # Bot API limits.
 TEXT_LIMIT = 4096
 CAPTION_LIMIT = 1024
 MEDIA_GROUP_MAX = 10
+HTML = "HTML"
 
 
 class TelegramConnector(Connector):
@@ -66,15 +68,18 @@ class TelegramConnector(Connector):
     async def publish(self, post: OutgoingPost) -> PublishResult:
         if len(post.media) > MEDIA_GROUP_MAX:
             raise ValueError(f"Telegram allows at most {MEDIA_GROUP_MAX} media items per post.")
-        if len(post.body) > TEXT_LIMIT:
+        # **bold** and friends become Telegram formatting; limits count the visible text.
+        text = markdown_to_telegram_html(post.body)
+        length = visible_length(text)
+        if length > TEXT_LIMIT:
             raise ValueError(f"Telegram messages are limited to {TEXT_LIMIT} characters.")
 
         # Captions are shorter than messages; a long text goes as its own message after the media.
-        caption = post.body if len(post.body) <= CAPTION_LIMIT else None
+        caption = text if length <= CAPTION_LIMIT else None
         messages: list[Message] = []
 
         if not post.media:
-            messages.append(await self.bot.send_message(self._channel, post.body))
+            messages.append(await self.bot.send_message(self._channel, text, parse_mode=HTML))
         elif len(post.media) == 1:
             messages.append(await self._send_single(post.media[0], caption))
         else:
@@ -82,7 +87,7 @@ class TelegramConnector(Connector):
             messages.extend(await self.bot.send_media_group(self._channel, group))
 
         if post.media and caption is None and post.body:
-            messages.append(await self.bot.send_message(self._channel, post.body))
+            messages.append(await self.bot.send_message(self._channel, text, parse_mode=HTML))
 
         ids = [str(m.message_id) for m in messages]
         return PublishResult(external_ids=ids, url=self._message_url(ids[0]))
@@ -90,10 +95,10 @@ class TelegramConnector(Connector):
     async def _send_single(self, media: OutgoingMedia, caption: str | None) -> Message:
         file = FSInputFile(media.path)
         if media.kind == MediaKind.photo:
-            return await self.bot.send_photo(self._channel, file, caption=caption)
+            return await self.bot.send_photo(self._channel, file, caption=caption, parse_mode=HTML)
         if media.kind == MediaKind.video:
-            return await self.bot.send_video(self._channel, file, caption=caption)
-        return await self.bot.send_document(self._channel, file, caption=caption)
+            return await self.bot.send_video(self._channel, file, caption=caption, parse_mode=HTML)
+        return await self.bot.send_document(self._channel, file, caption=caption, parse_mode=HTML)
 
     def _message_url(self, message_id: str) -> str | None:
         # Public channels have a username; private ones only have a numeric id.
@@ -109,7 +114,7 @@ class TelegramConnector(Connector):
 def _input_media(media: OutgoingMedia, caption: str | None):
     file = FSInputFile(media.path)
     if media.kind == MediaKind.photo:
-        return InputMediaPhoto(media=file, caption=caption)
+        return InputMediaPhoto(media=file, caption=caption, parse_mode=HTML)
     if media.kind == MediaKind.video:
-        return InputMediaVideo(media=file, caption=caption)
-    return InputMediaDocument(media=file, caption=caption)
+        return InputMediaVideo(media=file, caption=caption, parse_mode=HTML)
+    return InputMediaDocument(media=file, caption=caption, parse_mode=HTML)
